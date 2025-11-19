@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fechamento Diário de Vendas (Online)</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #1e40af;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --success: #10b981;
+            --danger: #ef4444;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Cards e Layout */
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        h1, h2, h3 { margin-top: 0; color: #111827; }
+        h1 { text-align: center; color: var(--primary); }
+
+        /* Navegação / Telas */
+        .screen { display: none; }
+        .screen.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Formulários */
+        .form-group { margin-bottom: 16px; }
+        label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.9rem; }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 1rem;
+            box-sizing: border-box; 
+        }
+
+        textarea { resize: vertical; min-height: 80px; }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+        }
+
+        /* Botões */
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            background-color: var(--primary);
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            text-align: center;
+        }
+
+        .btn:hover { background-color: var(--secondary); }
+        .btn-secondary { background-color: #6b7280; }
+        .btn-secondary:hover { background-color: #4b5563; }
+        .btn-danger { background-color: var(--danger); margin-top: 10px; }
+        .btn:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        /* Grid de Botões Iniciais */
+        .role-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 40px;
+        }
+
+        /* Estilo do Relatório do Gerente */
+        .report-card {
+            border-left: 5px solid var(--primary);
+            background: #f8fafc;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            position: relative;
+        }
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 8px;
+            margin-bottom: 8px;
+        }
+        .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin-right: 5px;
+        }
+        .tag-tpv { background-color: #dbeafe; color: #1e40af; }
+        .tag-help { background-color: #fee2e2; color: #991b1b; }
+
+        /* Loading Spinner */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+            display: none;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Notificação Toast */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 99;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            font-size: 17px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        #toast.show {
+            visibility: visible;
+            animation: fadein 0.5s, fadeout 0.5s 2.5s;
+        }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+        
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 0.8rem;
+            text-decoration: underline;
+            float: right;
+        }
+
+        /* Assinatura do Criador */
+        .creator-tag {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #e5e7eb;
+            color: #9ca3af;
+            font-size: 0.85rem;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>📊 Fechamento Online</h1>
+
+                <div id="globalLoader" class="loader"></div>
+
+                <div id="screen-login" class="screen active">
+            <div class="card">
+                <h2>Quem é você?</h2>
+                <p style="text-align: center; color: #666;">Selecione seu perfil para continuar</p>
+                <div class="role-selector">
+                    <button class="btn" onclick="goToSeller()">Sou Vendedor</button>
+                    <button class="btn btn-secondary" onclick="goToManagerLogin()">Sou Gestor</button>
+                </div>
+                <p style="text-align:center; font-size: 0.8rem; color: #aaa; margin-top: 20px;">Status: <span id="connectionStatus">Conectando...</span></p>
+            </div>
+        </div>
+
+                <div id="screen-manager-login" class="screen">
+            <div class="card" style="max-width: 400px; margin: 0 auto;">
+                <h2>🔐 Área Restrita</h2>
+                <p>Digite a senha do gestor para continuar.</p>
+                
+                <div class="form-group">
+                    <input type="password" id="managerPassword" placeholder="Senha (Dica: 1234)" onkeypress="handleEnter(event)">
+                </div>
+                
+                <p id="loginError" style="color: #ef4444; display: none; text-align: center; font-weight: bold;">
+                    🚫 Senha incorreta!
+                </p>
+
+                <button class="btn" onclick="checkManagerPassword()">Entrar</button>
+                <button class="btn btn-secondary" onclick="goHome()" style="margin-top: 10px;">Voltar</button>
+            </div>
+        </div>
+
+                <div id="screen-seller" class="screen">
+            <div class="card">
+                <h2>📝 Preencher Fechamento</h2>
+                <form id="sellerForm" onsubmit="submitForm(event)">
+                    
+                    <div class="form-group">
+                        <label for="sellerName">Nome do Vendedor:</label>
+                        <select id="sellerName" required>
+                            <option value="">Selecione...</option>
+                            <option value="João">João</option>
+                            <option value="Maria">Maria</option>
+                            <option value="Zezinho">Zezinho</option>
+                            <option value="Lulu">Lulu</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="tpv">TPV do dia (R$):</label>
+                        <input type="number" id="tpv" placeholder="Ex: 5000.00" step="0.01" required>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div class="form-group">
+                            <label for="clientPlanned">Cliente -> Em Negociação:</label>
+                            <input type="text" id="clientPlanned" placeholder="Nome do cliente">
+                        </div>
+                        <div class="form-group">
+                            <label for="clientQualifying">Cliente -> Qualificando:</label>
+                            <input type="text" id="clientQualifying" placeholder="Nome do cliente">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="positives">👍 Pontos Positivos:</label>
+                        <textarea id="positives" placeholder="O que deu certo hoje?"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="difficulties">👎 Dificuldades:</label>
+                        <textarea id="difficulties" placeholder="O que travou sua venda?"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="help">🆘 Pedido de Ajuda:</label>
+                        <textarea id="help" placeholder="Precisa de suporte em algo?"></textarea>
+                    </div>
+
+                    <button type="submit" id="submitBtn" class="btn">Enviar Fechamento</button>
+                    <button type="button" class="btn btn-secondary" style="margin-top: 10px;" onclick="goHome()">Voltar</button>
+                </form>
+            </div>
+        </div>
+
+                <div id="screen-manager" class="screen">
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2>📈 Visão do Gestor (Ao Vivo)</h2>
+                    <button class="btn btn-secondary" style="width: auto; padding: 5px 15px;" onclick="goHome()">Sair</button>
+                </div>
+                
+                <div class="form-group">
+                    <label>Filtrar por Vendedor:</label>
+                    <select id="filterSeller" onchange="renderDashboard()">
+                        <option value="all">Todos</option>
+                        <option value="João">João</option>
+                        <option value="Maria">Maria</option>
+                        <option value="Zezinho">Zezinho</option>
+                        <option value="Lulu">Lulu</option>
+                    </select>
+                </div>
+
+                <div id="reportsList">
+                    <p style="text-align: center;">Carregando dados...</p>
+                </div>
+
+            </div>
+        </div>
+
+                <div id="toast">Mensagem aqui</div>
+
+                <div class="creator-tag">
+            Criado por <strong>Keoman R</strong> 🚀
+        </div>
+
+    </div>
+
+        <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =====================================================================
+        // 🛑 CORREÇÃO E CONFIGURAÇÃO (Troque pelos SEUS dados do Firebase Console)
+        // =====================================================================
+        const firebaseConfig = {
+            **apiKey: "SUA_API_KEY_AQUI_Ex:AIzaSy...",**
+            **authDomain: "seu-projeto.firebaseapp.com",**
+            **projectId: "seu-project-id-aqui",** // ESTE É CRÍTICO para a coleção
+            **storageBucket: "seu-projeto.appspot.com",**
+            **messagingSenderId: "SEU_SENDER_ID_AQUI",**
+            **appId: "SEU_APP_ID_AQUI"**
+        };
+        
+        // Usamos o Project ID como App ID para o caminho do Firestore (artifacts/{appId}/public/...)
+        const appId = firebaseConfig.projectId;
+
+        // Inicialização
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        // =====================================================================
+
+        // Nome da coleção no banco de dados
+        const COLLECTION_NAME = 'daily_reports';
+        let globalReports = []; // Armazena os dados em memória para filtragem
+        let unsubscribeReports = null; // Para parar de ouvir quando sair
+
+        // --- AUTENTICAÇÃO ---
+        async function initAuth() {
+            try {
+                // Removemos o código signInWithCustomToken, pois ele não faz sentido com
+                // o GitHub Pages e a falta da variável global.
+                await signInAnonymously(auth);
+            } catch (error) {
+                console.error("Erro auth:", error);
+                showToast("Erro ao conectar com servidor.");
+            }
+        }
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                document.getElementById('connectionStatus').innerText = "🟢 Online e Conectado";
+                document.getElementById('connectionStatus').style.color = "green";
+            } else {
+                document.getElementById('connectionStatus').innerText = "🔴 Desconectado (Verifique a configuração)";
+                document.getElementById('connectionStatus').style.color = "red";
+            }
+        });
+
+        // Inicia tudo
+        initAuth();
+
+        // --- FUNÇÕES DE UI E NAVEGAÇÃO (Globais para o HTML acessar) ---
+        window.showToast = function(message) {
+            const x = document.getElementById("toast");
+            x.innerText = message;
+            x.className = "show";
+            setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000);
+        }
+
+        window.showScreen = function(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        window.goHome = function() { 
+            window.showScreen('screen-login');
+            // Se sair do painel de gestor, paramos de ouvir os dados para economizar
+            if (unsubscribeReports) {
+                unsubscribeReports();
+                unsubscribeReports = null;
+            }
+        }
+        window.goToSeller = function() { window.showScreen('screen-seller'); }
+        
+        window.goToManagerLogin = function() {
+            document.getElementById('managerPassword').value = '';
+            document.getElementById('loginError').style.display = 'none';
+            window.showScreen('screen-manager-login');
+        }
+
+        window.handleEnter = function(e) {
+            if(e.key === 'Enter') window.checkManagerPassword();
+        }
+
+        window.checkManagerPassword = function() {
+            const pass = document.getElementById('managerPassword').value;
+            if (pass === "1234") {
+                startListeningToReports(); // Começa a baixar os dados
+                window.showScreen('screen-manager'); 
+            } else {
+                document.getElementById('loginError').style.display = 'block';
+                const input = document.getElementById('managerPassword');
+                input.style.borderColor = 'red';
+                setTimeout(() => input.style.borderColor = '#d1d5db', 500);
+            }
+        }
+
+        // --- LÓGICA DE BANCO DE DADOS (FIREBASE) ---
+
+        // 1. ENVIAR DADOS (Vendedor)
+        window.submitForm = async function(event) {
+            event.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            
+            if (!auth.currentUser) {
+                window.showToast("Erro: Sem conexão. Tente recarregar.");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = "Enviando...";
+
+            try {
+                const report = {
+                    date: new Date().toLocaleDateString('pt-BR'),
+                    time: new Date().toLocaleTimeString('pt-BR'),
+                    timestamp: Date.now(), // Usado para ordenar
+                    name: document.getElementById('sellerName').value,
+                    tpv: parseFloat(document.getElementById('tpv').value),
+                    planned: document.getElementById('clientPlanned').value,
+                    qualifying: document.getElementById('clientQualifying').value,
+                    positives: document.getElementById('positives').value,
+                    difficulties: document.getElementById('difficulties').value,
+                    help: document.getElementById('help').value,
+                    userId: auth.currentUser.uid // Quem enviou
+                };
+
+                // Salva na coleção PÚBLICA (para o gestor ver)
+                // Caminho: artifacts/{appId}/public/data/daily_reports
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME), report);
+
+                window.showToast('✅ Fechamento enviado para a nuvem!');
+                document.getElementById('sellerForm').reset();
+                window.goHome();
+
+            } catch (e) {
+                console.error("Erro ao salvar: ", e);
+                window.showToast("Erro ao enviar. Verifique sua internet ou as Regras do Firebase.");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Enviar Fechamento";
+            }
+        }
+
+        // 2. LER DADOS (Gestor) - Em Tempo Real
+        function startListeningToReports() {
+            const listDiv = document.getElementById('reportsList');
+            listDiv.innerHTML = '<div class="loader" style="display:block"></div>';
+
+            // Escuta a coleção pública
+            const q = collection(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME);
+
+            unsubscribeReports = onSnapshot(q, (querySnapshot) => {
+                globalReports = [];
+                querySnapshot.forEach((doc) => {
+                    globalReports.push({ id: doc.id, ...doc.data() });
+                });
+
+                // Ordenação manual (mais novo primeiro)
+                globalReports.sort((a, b) => b.timestamp - a.timestamp);
+
+                window.renderDashboard();
+            }, (error) => {
+                console.error("Erro ao buscar dados:", error);
+                listDiv.innerHTML = '<p style="color:red">Erro ao carregar dados. Verifique a configuração e regras do Firestore.</p>';
+            });
+        }
+
+        window.renderDashboard = function() {
+            const listDiv = document.getElementById('reportsList');
+            const filter = document.getElementById('filterSeller').value;
+            
+            listDiv.innerHTML = '';
+
+            if (globalReports.length === 0) {
+                listDiv.innerHTML = '<p style="text-align:center; color: #888;">Nenhum fechamento encontrado na nuvem.</p>';
+                return;
+            }
+
+            // Filtragem
+            let reportsToShow = globalReports;
+            if (filter !== 'all') {
+                reportsToShow = globalReports.filter(r => r.name === filter);
+            }
+
+            if (reportsToShow.length === 0) {
+                listDiv.innerHTML = '<p style="text-align:center; color: #888;">Nenhum relatório para este vendedor.</p>';
+                return;
+            }
+
+            reportsToShow.forEach(r => {
+                const tpvFormatted = (r.tpv || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                const helpBadge = r.help ? `<span class="tag tag-help">⚠️ PEDE AJUDA</span>` : '';
+
+                const html = `
+                    <div class="report-card">
+                        <button class="delete-btn" onclick="deleteReport('${r.id}')">Apagar</button>
+                        <div class="report-header">
+                            <span>👤 ${r.name}</span>
+                            <span style="font-weight: normal; color: #666; font-size: 0.9em;">${r.date} às ${r.time}</span>
+                        </div>
+                        <div style="margin-bottom: 10px;">
+                            <span class="tag tag-tpv">TPV: ${tpvFormatted}</span>
+                            ${helpBadge}
+                        </div>
+                        
+                        <p><strong>🚀 Avançou p/ Em Negociação:</strong> ${r.planned || '-'}</p>
+                        <p><strong>🔍 Avançou p/ Qualificando:</strong> ${r.qualifying || '-'}</p>
+                        
+                        <div style="margin-top: 10px; border-top: 1px solid #eee; padding-top: 5px;">
+                            <p><strong>👍 Positivo:</strong> ${r.positives || '-'}</p>
+                            <p><strong>👎 Dificuldade:</strong> ${r.difficulties || '-'}</p>
+                            ${r.help ? `<p style="color: #b91c1c; font-weight: bold;">🆘 AJUDA: ${r.help}</p>` : ''}
+                        </div>
+                    </div>
+                `;
+                listDiv.innerHTML += html;
+            });
+        }
+
+        // 3. APAGAR DADOS (Gestor)
+        window.deleteReport = async function(docId) {
+            if(confirm('Tem certeza que deseja apagar este relatório permanentemente?')) {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME, docId));
+                    window.showToast("Relatório apagado.");
+                } catch (e) {
+                    console.error("Erro ao apagar:", e);
+                    window.showToast("Erro ao apagar.");
+                }
+            }
+        }
+
+    </script>
+
+</body>
+</html>
